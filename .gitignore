@@ -1,0 +1,13 @@
+# Firebase deploy cache / logs
+.firebase/
+firebase-debug.log
+firestore-debug.log
+
+# Node
+node_modules/
+
+# Secrets — never commit raw API keys
+key.txt
+key.txt.txt
+*.key
+*.local
