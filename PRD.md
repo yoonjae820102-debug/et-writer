@@ -49,35 +49,43 @@
   
   <Features>
     <Feature>
-      <Name>글쓰기 가이드 제공</Name>
-      <Description>영어 작문 기본 구조, 문법, 표현법 등 작문 방법을 단계별로 알려주는 학습 콘텐츠 제공</Description>
+      <Name>글쓰기 가이드 및 개요 피드백</Name>
+      <Description>3단계에서 선택한 에세이 템플릿(찬반, 문제 해결, 비교 대조)에 맞게 개요 입력 카드를 동적으로 렌더링하고 예시/설명을 제공합니다. 학생이 직접 쓴 개요에 대해 AI가 피드백을 제공(AI 개요 피드백 받기)하거나 자동으로 채우는(AI 개요 초안 채우기) 듀얼 기능을 지원합니다.</Description>
       <Priority>필수</Priority>
     </Feature>
 
     <Feature>
       <Name>주제 추천</Name>
-      <Description>학생들의 흥미와 수준에 맞는 다양한 영어 글쓰기 주제를 추천해 학습 동기 부여</Description>
+      <Description>과제 지시문과 키워드를 분석하여 이에 어울리는 3가지 영문 에세이 주제를 추천합니다. OpenAI JSON 모드를 통해 정형화된 JSON 데이터 구조로 안정적인 결과를 도출합니다.</Description>
       <Priority>필수</Priority>
     </Feature>
     
     <Feature>
-      <Name>직접 글쓰기</Name>
-      <Description>웹 내에서 학생들이 직접 영어 글을 작성하고 저장할 수 있는 편집 기능 제공</Description>
+      <Name>구글 문서 실시간 연동 및 편집</Name>
+      <Description>4단계에서 학생의 구글 드라이브와 연동하여 실제 구글 문서(Google Docs)를 iframe 형태로 통째로 임베드합니다. 공동 편집, 서식 지정 등 구글 문서의 기능을 그대로 활용합니다. 에디터 공간을 최대로 활용할 수 있도록 좌측 개요 패널을 접고 펼칠 수 있는 토글 기능과 4단계 진입 시 화면 가로폭을 동적으로 늘려주는 레이아웃 시스템을 탑재합니다.</Description>
       <Priority>필수</Priority>
     </Feature>
 
     <Feature>
-      <Name>피드백 제공</Name>
-      <Description>작성된 영어 글에 대해 문법, 표현, 논리 구성 등 맞춤형 피드백과 개선 방안 제시</Description>
+      <Name>실시간 AI 피드백</Name>
+      <Description>구글 문서 API를 통해 백그라운드에서 실시간 본문 텍스트를 파싱하여 가져오고, OpenAI API를 통해 구조(TEEL) 및 표현(Collocation) 중심의 건설적인 피드백을 실시간 제공합니다.</Description>
       <Priority>필수</Priority>
     </Feature>
   </Features>
   
+  <TechnicalSpecifications>
+    <AI_Engine>OpenAI Chat Completions API (gpt-4o-mini 모델, JSON Mode 활용)</AI_Engine>
+    <Auth_Integration>Firebase Auth (Google 로그인 제공업체 연동 및 drive.file 권한 획득)</Auth_Integration>
+    <Security>보안 조치로 구글 및 OpenAI API 키를 이중 난독화(Base64 인코딩 + 문자열 뒤집기)하여 소스코드 내부 상수로 안전하게 내장하여 별도 설정창 없이 즉시 배포하여 사용 가능하도록 구성</Security>
+    <Database>Firestore (사용자별 과제 및 문서 매핑 상태의 실시간 보존 및 복원)</Database>
+  </TechnicalSpecifications>
+
   <AcceptanceCriteria>
-    <Criteria>영어 작문 가이드가 단계별로 명확히 제공된다.</Criteria>
-    <Criteria>학생별 흥미와 난이도에 적합한 주제 추천이 이루어진다.</Criteria>
-    <Criteria>학생이 웹에서 직접 글을 작성하고 편집, 저장할 수 있다.</Criteria>
-    <Criteria>작성된 글에 대해 정확하고 구체적인 피드백이 제공되어야 한다.</Criteria>
+    <Criteria>에세이 구조(TEEL) 가이드가 템플릿별로 시각적 다이어그램(Mermaid)과 카드 형태로 제공된다.</Criteria>
+    <Criteria>학생별 흥미와 난이도에 적합한 주제 추천 및 템플릿 추천이 예외 없이 안정적인 JSON 구조로 이루어진다.</Criteria>
+    <Criteria>학생이 임베드된 구글 문서 편집기에서 글을 작성하고 저장할 수 있다.</Criteria>
+    <Criteria>구글 문서에서 API로 본문을 안전하게 긁어와 정확하고 구체적인 문장/표현 피드백이 실시간으로 제공된다.</Criteria>
+    <Criteria>구글 액세스 토큰 만료 시, 오류 알림 창 대신 구글 로그인 창이 팝업으로 연동되어 세션이 자동으로 갱신된다.</Criteria>
   </AcceptanceCriteria>
   
   <Milestones>
