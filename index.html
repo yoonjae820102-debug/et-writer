@@ -1510,7 +1510,10 @@ Format exactly like this:
                 alert("구글 문서를 가져오는 중 오류가 발생했습니다: " + error.message);
                 return;
             } finally {
-                if (draft === "") {
+                // Reset the button whenever we did not proceed to AI analysis.
+                // A whitespace-only doc yields draft "\n", so guard on trimmed emptiness,
+                // not strict "" — otherwise the button stays stuck on "문서 가져오는 중...".
+                if (!draft.trim()) {
                     btn.innerHTML = originalContent;
                     btn.disabled = false;
                 }
