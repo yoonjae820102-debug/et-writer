@@ -535,28 +535,6 @@
             scheduleAutoSave();
         }
 
-        function renderDynamicOutlineFields() {
-            const container = document.getElementById('dynamicOutlineFields');
-            const template = essayTemplates[currentTemplateId];
-            container.innerHTML = template.blocks.map(block => `
-                <div class="bg-gray-50 rounded-xl p-5 border border-gray-100">
-                    <h4 class="font-bold text-${block.color}-700 mb-4 border-b border-${block.color}-200 pb-2"><i class="fas fa-pen-nib mr-2"></i>${block.title}</h4>
-                    <div class="space-y-3">
-                        ${block.fields.map(f => `
-                            <input type="text" id="out_${block.id}_${f.id}" class="dynamic-outline-input w-full p-2.5 rounded-lg border border-gray-300 text-sm focus:border-indigo-500 outline-none" placeholder="${f.label}: ${f.placeholder}">
-                        `).join('')}
-                    </div>
-                </div>
-            `).join('');
-            
-            document.querySelectorAll('.dynamic-outline-input').forEach(input => {
-                input.addEventListener('input', () => {
-                    renderReferencePanel();
-                    scheduleAutoSave();
-                });
-            });
-        }
-
         function renderReferencePanel() {
             const container = document.getElementById('referencePanelDynamic');
             const template = essayTemplates[currentTemplateId];
@@ -573,62 +551,6 @@
                     </ul>
                 </div>
             `).join('');
-        }
-
-        async function recommendTemplates() {
-            const promptInput = document.getElementById('assignmentPrompt').value;
-            const selectedTopicNode = document.querySelector('input[name="topic"]:checked');
-            let topicText = "";
-            if (selectedTopicNode) {
-                if (selectedTopicNode.value === 'custom') {
-                    topicText = document.getElementById('customTopicTitle').value;
-                } else {
-                    const titleEl = document.getElementById(selectedTopicNode.value + 'Title');
-                    if (titleEl) topicText = titleEl.innerText;
-                }
-            }
-
-            if(!promptInput.trim() || !topicText.trim()) {
-                alert("1, 2단계를 먼저 완료해주세요.");
-                return;
-            }
-
-            const apiKey = getApiKey();
-            if(!apiKey) {
-                alert("API 설정에서 키를 먼저 입력해주세요.");
-                openSettings();
-                return;
-            }
-
-            const btn = document.getElementById('recommendTempBtn');
-            const originalHtml = btn.innerHTML;
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> 추천 중...';
-            btn.disabled = true;
-
-
-            try {
-                const text = await callOpenAI(`You are an expert English writing tutor. The user is writing an essay.
-Assignment: "${promptInput}"
-Selected Topic: "${topicText}"
-
-Based on the topic, which 2 or 3 of the following essay structures are the most appropriate?
-Available templates:
-- argumentative
-- problemSolution
-- compareContrast
-
-Respond ONLY with a valid JSON array of strings containing the selected template IDs. Example: ["argumentative", "problemSolution"]`, 0.5);
-                recommendedTemplates = parseAIJson(text);
-
-                renderTemplateSelectors();
-
-            } catch (error) {
-                console.error(error);
-                alert("템플릿 추천 중 오류가 발생했습니다: " + error.message);
-            } finally {
-                btn.innerHTML = originalHtml;
-                btn.disabled = false;
-            }
         }
 
         async function generateOutline() {
