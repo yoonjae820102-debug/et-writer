@@ -16,6 +16,7 @@
     <script defer src="/__/firebase/10.12.2/firebase-app-compat.js"></script>
     <script defer src="/__/firebase/10.12.2/firebase-auth-compat.js"></script>
     <script defer src="/__/firebase/10.12.2/firebase-firestore-compat.js"></script>
+    <script defer src="/__/firebase/10.12.2/firebase-functions-compat.js"></script>
     <script defer src="/__/firebase/init.js"></script>
     <script type="module">
         import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
@@ -333,18 +334,18 @@
     <!-- Settings (API Key) Modal -->
     <div id="settingsModal" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center opacity-0 transition-opacity duration-300">
 <div class="bg-white rounded-2xl p-8 max-w-md w-full shadow-2xl transform scale-95 transition-transform duration-300" id="settingsContent">
-            <h3 class="text-xl font-bold text-gray-800 mb-4"><i class="fas fa-cog text-gray-500 mr-2"></i>API 설정</h3>
-            <p class="text-sm text-gray-500 mb-4">AI 기능을 사용하려면 사용자님의 OpenAI API 키가 필요합니다.</p>
+            <h3 class="text-xl font-bold text-gray-800 mb-4"><i class="fas fa-cog text-gray-500 mr-2"></i>설정</h3>
+            <p class="text-sm text-gray-500 mb-4">AI 기능은 서버를 통해 제공됩니다. 별도의 API 키 입력이 필요하지 않으며, 구글 로그인만 하면 바로 사용할 수 있습니다.</p>
 
-            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">API Key</label>
-            <input type="password" id="apiKeyInput" class="w-full p-3 rounded-lg border border-gray-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none mb-4 transition" placeholder="sk-...">
+            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">AI 모델</label>
+            <select id="modelInput" class="w-full p-3 rounded-lg border border-gray-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none mb-6 transition bg-white">
+                <option value="gpt-4o-mini">gpt-4o-mini (빠름 · 기본값)</option>
+                <option value="gpt-4o">gpt-4o (더 정확함 · 느림)</option>
+            </select>
 
-            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Model Name</label>
-            <input type="text" id="modelInput" class="w-full p-3 rounded-lg border border-gray-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none mb-6 transition" placeholder="gpt-4o-mini" value="gpt-4o-mini">
-            
             <div class="flex justify-end space-x-3">
                 <button onclick="closeSettings()" class="px-4 py-2 text-gray-500 hover:text-gray-800 font-medium">취소</button>
-                <button onclick="saveApiKey()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-bold shadow-md transition">저장</button>
+                <button onclick="saveSettings()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-bold shadow-md transition">저장</button>
             </div>
         </div>
     </div>
@@ -575,12 +576,7 @@
                 }
             }
 
-            const apiKey = getApiKey();
-            if(!apiKey) {
-                alert("API 설정에서 키를 먼저 입력해주세요.");
-                openSettings();
-                return;
-            }
+            if (!requireSignIn()) return;
 
             const btn = document.getElementById('genOutlineBtn');
             const originalHtml = btn.innerHTML;
@@ -962,70 +958,45 @@ ${JSON.stringify(expectedJsonFormat, null, 2)}`, 0.7);
             }
         }
 
-        // === PRD 보안 명세: OpenAI 키 이중 난독화 내장 (Base64 인코딩 + 문자열 뒤집기) ===
-        // 아래 상수를 "로컬에서 생성한" 난독화 문자열로 교체하세요. 원본 키를 소스에 직접 넣지 마세요.
-        // 난독화 문자열 생성(브라우저 콘솔 또는 Node에서 실행):
-        //   btoa('sk-여기에-실제-키').split('').reverse().join('')
-        // 위 결과 문자열을 아래 값으로 붙여넣으면 됩니다.
-        const EMBEDDED_OPENAI_KEY = '=E0YkVmWy42TCdjMJVVQ1ZHMa1kVGNWNyEFSwskQLVmMmp3d6FVLNxGWFh0RuBXVhlkTzczNY52TKZzNtlmMERzT6R0R3tUOoJ1RKZ0aixmQzQFe0kTS5RFZSNVLv1SVXhmb5F1VFxETNZ1ZyMTaB1WUhl1Sw10cidXVtpldktmVCFURrJzVLF2MRpmZD9GeslEdj9GcMZWc2RXMF1iavJHcts2c';
-
-        // 난독화 해제: 문자열 뒤집기 → Base64 디코딩
-        function deobfuscateKey(obf) {
-            try {
-                return atob(obf.split('').reverse().join(''));
-            } catch (e) {
-                console.error('내장 키 복호화 실패:', e);
-                return '';
-            }
-        }
-
-        function getApiKey() {
-            // 설정창에서 직접 입력한 키가 있으면 우선 사용, 없으면 내장 키 사용
-            const override = localStorage.getItem('openaiApiKey');
-            if (override) return override;
-            if (EMBEDDED_OPENAI_KEY && EMBEDDED_OPENAI_KEY !== '__PASTE_OBFUSCATED_KEY_HERE__') {
-                return deobfuscateKey(EMBEDDED_OPENAI_KEY);
-            }
-            return null;
-        }
+        // === AI 호출은 전부 서버(Cloud Functions)를 경유한다 ===
+        // 브라우저에 키를 두면 난독화를 해도 소스 보기로 100% 노출되므로, 키는
+        // Secret Manager에만 두고 functions/index.js 의 chat 함수가 대신 호출한다.
         function getModelName() {
             return localStorage.getItem('openaiModel') || 'gpt-4o-mini';
         }
 
-        // Shared OpenAI Chat Completions helper. Returns the assistant message text.
+        // AI 기능은 로그인한 사용자만 쓸 수 있다(서버에서도 동일하게 강제).
+        function isSignedIn() {
+            return !!(window.firebase && firebase.auth && firebase.auth().currentUser);
+        }
+
+        // AI 버튼들의 공통 진입 가드. 로그인 전이면 안내하고 중단한다.
+        function requireSignIn() {
+            if (isSignedIn()) return true;
+            alert("AI 기능을 사용하려면 먼저 구글 로그인을 해주세요.");
+            return false;
+        }
+
+        // Shared OpenAI helper. Returns the assistant message text.
         // Prompts instruct the model to reply with raw JSON; callers parse the
         // returned text with parseAIJson() below for robust extraction.
         async function callOpenAI(prompt, temperature = 0.7) {
-            const apiKey = getApiKey();
-            const modelName = getModelName();
-            let response;
+            if (!window.firebase || !firebase.functions) {
+                throw new Error('AI 서버에 연결할 수 없습니다. 페이지를 새로고침해주세요.');
+            }
+            // 지역을 함수 배포 지역과 맞춰야 호출이 라우팅된다.
+            const chat = firebase.app().functions('asia-northeast3').httpsCallable('chat');
+            let result;
             try {
-                response = await fetch('https://api.openai.com/v1/chat/completions', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${apiKey}`
-                    },
-                    body: JSON.stringify({
-                        model: modelName,
-                        messages: [{ role: 'user', content: prompt }],
-                        temperature: temperature
-                    })
-                });
-            } catch (netErr) {
-                throw new Error('네트워크 오류로 AI 서버에 연결하지 못했습니다. 인터넷 연결을 확인해주세요.');
+                result = await chat({ prompt, temperature, model: getModelName() });
+            } catch (err) {
+                // Callable 오류는 서버가 내려준 사용자용 메시지를 그대로 보여준다.
+                if (err && err.code === 'functions/unauthenticated') {
+                    throw new Error('로그인이 필요합니다. 구글 로그인 후 다시 시도해주세요.');
+                }
+                throw new Error((err && err.message) ? err.message : 'AI 요청이 실패했습니다. 잠시 후 다시 시도해주세요.');
             }
-            let data = null;
-            try { data = await response.json(); } catch (e) { data = null; }
-            if (!response.ok) {
-                const msg = (data && data.error && data.error.message)
-                    ? data.error.message
-                    : `AI 요청이 실패했습니다 (HTTP ${response.status}). 잠시 후 다시 시도해주세요.`;
-                throw new Error(msg);
-            }
-            if (data && data.error) throw new Error(data.error.message);
-            const content = (data && data.choices && data.choices[0] && data.choices[0].message)
-                ? data.choices[0].message.content : null;
+            const content = result && result.data ? result.data.content : null;
             if (!content) throw new Error('AI 응답이 비어 있습니다. 잠시 후 다시 시도해주세요.');
             return content;
         }
@@ -1045,7 +1016,6 @@ ${JSON.stringify(expectedJsonFormat, null, 2)}`, 0.7);
         function openSettings() {
             const modal = document.getElementById('settingsModal');
             const content = document.getElementById('settingsContent');
-            document.getElementById('apiKeyInput').value = getApiKey() || '';
             document.getElementById('modelInput').value = getModelName();
             modal.classList.remove('hidden');
             setTimeout(() => {
@@ -1064,17 +1034,13 @@ ${JSON.stringify(expectedJsonFormat, null, 2)}`, 0.7);
             }, 300);
         }
 
-        function saveApiKey() {
-            const key = document.getElementById('apiKeyInput').value.trim();
-            const model = document.getElementById('modelInput').value.trim() || 'gpt-4o-mini';
-            if (key) {
-                localStorage.setItem('openaiApiKey', key);
-                localStorage.setItem('openaiModel', model);
-                alert("설정이 저장되었습니다.");
-                closeSettings();
-            } else {
-                alert("유효한 키를 입력해주세요.");
-            }
+        function saveSettings() {
+            const model = document.getElementById('modelInput').value || 'gpt-4o-mini';
+            localStorage.setItem('openaiModel', model);
+            // 예전 버전이 브라우저에 저장해 둔 개인 키가 남아 있으면 여기서 정리한다.
+            localStorage.removeItem('openaiApiKey');
+            alert("설정이 저장되었습니다.");
+            closeSettings();
         }
 
         let writingType = 'school';
@@ -1113,12 +1079,7 @@ ${JSON.stringify(expectedJsonFormat, null, 2)}`, 0.7);
                 alert("내용을 먼저 입력해주세요!");
                 return;
             }
-            const apiKey = getApiKey();
-            if(!apiKey) {
-                alert("우측 상단 ⚙️설정 아이콘을 눌러 OpenAI API 키를 먼저 입력해주세요.");
-                openSettings();
-                return;
-            }
+            if (!requireSignIn()) return;
 
             const btn1 = document.querySelector('#step1 button');
             const btn2 = document.getElementById('refreshTopicsBtn');
@@ -1195,10 +1156,7 @@ Format exactly like this: [{"title": "Topic A Title", "desc": "Short description
                 return;
             }
 
-            const apiKey = getApiKey();
-            if(!apiKey) {
-                return;
-            }
+            if (!requireSignIn()) return;
 
             const btn = document.getElementById('recommendTempBtn');
             const originalHtml = btn ? btn.innerHTML : '';
@@ -1240,12 +1198,7 @@ Respond ONLY with a valid JSON array of strings containing the selected template
         }
 
         async function requestOutlineFeedback() {
-            const apiKey = getApiKey();
-            if(!apiKey) {
-                alert("API 설정에서 키를 먼저 입력해주세요.");
-                openSettings();
-                return;
-            }
+            if (!requireSignIn()) return;
 
             const promptInput = document.getElementById('assignmentPrompt').value;
             const selectedTopicNode = document.querySelector('input[name="topic"]:checked');
@@ -1461,12 +1414,7 @@ Format exactly like this:
         }
 
         async function requestAIFeedback() {
-            const apiKey = getApiKey();
-            if(!apiKey) {
-                alert("우측 상단 ⚙️설정 아이콘을 눌러 OpenAI API 키를 먼저 입력해주세요.");
-                openSettings();
-                return;
-            }
+            if (!requireSignIn()) return;
 
             const token = sessionStorage.getItem('googleAccessToken');
             if (!token || !currentGoogleDocId) {

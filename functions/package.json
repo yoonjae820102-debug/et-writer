@@ -1,0 +1,12 @@
+{
+  "name": "et-functions",
+  "description": "Server-side OpenAI proxy for the ET writing app",
+  "main": "index.js",
+  "engines": {
+    "node": "20"
+  },
+  "dependencies": {
+    "firebase-functions": "^6.0.1"
+  },
+  "private": true
+}
