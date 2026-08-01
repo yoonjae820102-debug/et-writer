@@ -40,6 +40,19 @@
         /* 복구 버튼은 Tailwind의 hidden/flex가 서로 충돌하지 않도록 직접 제어한다. */
         #showOutlinePanelBtn { display: none; }
         #showOutlinePanelBtn.is-visible { display: inline-flex; }
+        /* 개요 입력칸: 내용이 길어지면 다음 줄로 넘긴다. 높이는 JS가 내용에 맞춰 늘린다. */
+        .dynamic-outline-input {
+            resize: vertical;
+            overflow-y: hidden;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+        /* 개요 창 내용도 같은 규칙으로 줄바꿈(긴 URL·공백 없는 문자열까지 강제로 넘김) */
+        #outlineLivePanelContent, #referencePanelDynamic {
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        #outlineLivePanelContent li, #referencePanelDynamic li { white-space: pre-wrap; }
         .tab-content { display: none; }
         .tab-content.active { display: block; }
     </style>
@@ -898,7 +911,7 @@ ${DIAGRAM_STYLE}`,
                         ${block.fields.map(f => `
                             <div class="space-y-2">
                                 <label class="block text-xs font-bold text-gray-700">${f.label}</label>
-                                <input type="text" id="out_${block.id}_${f.id}" class="dynamic-outline-input w-full p-2.5 rounded-lg border border-gray-300 text-sm focus:border-indigo-500 outline-none" placeholder="${f.placeholder}">
+                                <textarea id="out_${block.id}_${f.id}" rows="2" class="dynamic-outline-input w-full p-2.5 rounded-lg border border-gray-300 text-sm focus:border-indigo-500 outline-none leading-relaxed" placeholder="${f.placeholder}"></textarea>
                                 <div class="text-xs text-gray-500 bg-white p-3 rounded-lg border border-gray-100 space-y-1 shadow-sm">
                                     <p class="text-gray-600"><i class="fas fa-info-circle text-indigo-500 mr-1"></i><strong>가이드:</strong> ${f.guide || ''}</p>
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-1.5 pt-1.5 border-t border-gray-50">
@@ -914,10 +927,23 @@ ${DIAGRAM_STYLE}`,
             
             document.querySelectorAll('.dynamic-outline-input').forEach(input => {
                 input.addEventListener('input', () => {
+                    autoGrowOutlineInput(input);
                     renderReferencePanel();
                     scheduleAutoSave();
                 });
+                autoGrowOutlineInput(input);
             });
+        }
+
+        // 줄바꿈된 내용이 칸 안에서 다시 스크롤되지 않도록 높이를 내용에 맞춘다.
+        function autoGrowOutlineInput(el) {
+            if (!el) return;
+            el.style.height = 'auto';
+            el.style.height = el.scrollHeight + 'px';
+        }
+
+        function autoGrowAllOutlineInputs() {
+            document.querySelectorAll('.dynamic-outline-input').forEach(autoGrowOutlineInput);
         }
 
         function scheduleAutoSave() {
@@ -1021,6 +1047,8 @@ ${DIAGRAM_STYLE}`,
                                     const el = document.getElementById(key);
                                     if(el) el.value = data.dynamicOutline[key];
                                 }
+                                // 값을 코드로 넣으면 input 이벤트가 없으므로 높이를 직접 다시 맞춘다.
+                                autoGrowAllOutlineInputs();
                                 renderReferencePanel();
                             }, 50);
                         }
