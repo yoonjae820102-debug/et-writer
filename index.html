@@ -288,6 +288,13 @@
                         </div>
                     </div>
 
+                    <!-- 템플릿을 고르기 전에는 개요를 쓸 수 없다는 걸 빈 화면 대신 문구로 알린다. -->
+                    <div id="outlinePlaceholder" class="bg-gray-50 border-2 border-dashed border-gray-200 rounded-2xl p-10 text-center">
+                        <i class="fas fa-hand-pointer text-3xl text-gray-300 mb-3"></i>
+                        <p class="font-bold text-gray-700">먼저 위에서 템플릿을 선택해주세요</p>
+                        <p class="text-sm text-gray-500 mt-1">글의 구조를 고르면 여기에 개요 작성 칸이 열립니다.</p>
+                    </div>
+
                     <!-- 동적 개요 입력란 -->
                     <div id="outlineEditorContainer" class="hidden">
                         <!-- 다이어그램 렌더링 영역 -->
@@ -614,6 +621,12 @@ ${DIAGRAM_STYLE}`,
             `}).join('');
         }
 
+        // 템플릿을 고르면 안내 문구를 치우고 개요 작성 영역을 연다.
+        function openOutlineEditor() {
+            document.getElementById('outlinePlaceholder').classList.add('hidden');
+            document.getElementById('outlineEditorContainer').classList.remove('hidden');
+        }
+
         // 잠금 버튼은 템플릿을 고른 뒤에만 의미가 있으므로 그 전까지는 감춘다.
         function renderTemplateLockButton() {
             const btn = document.getElementById('templateLockBtn');
@@ -664,7 +677,7 @@ ${DIAGRAM_STYLE}`,
             renderTemplateLockButton();
             renderDynamicOutlineFields();
             renderReferencePanel();
-            document.getElementById('outlineEditorContainer').classList.remove('hidden');
+            openOutlineEditor();
             // 여기서 처음 화면에 나타나므로, 저장된 위치가 지금 창 크기를 벗어나지 않는지 확인한다.
             clampOutlinePanel();
 
@@ -1039,7 +1052,7 @@ ${DIAGRAM_STYLE}`,
                         renderTemplateSelectors();
                         renderTemplateLockButton();
                         renderDynamicOutlineFields();
-                        document.getElementById('outlineEditorContainer').classList.remove('hidden');
+                        openOutlineEditor();
                         
                         if(data.dynamicOutline) {
                             setTimeout(() => {
