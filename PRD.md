@@ -4,7 +4,28 @@
   <Purpose>
     영어가 모국어가 아닌 중·고등학생들이 미국식 영어 환경에 적응할 수 있도록 글쓰기 방법을 안내하고, 주제를 추천하며, 학생이 직접 영어 글쓰기를 연습하고 피드백을 받을 수 있게 지원하는 웹 기반 학습 서비스입니다.
   </Purpose>
-  
+
+  <CorePrinciple>
+    <Name>AI는 학생을 대신해 글을 쓰지 않는다</Name>
+    <Description>
+      이 서비스에서 에세이의 모든 문장은 학생이 직접 씁니다. AI의 역할은 학생이 스스로 쓰도록 돕는 것(안내·질문·피드백)에 한정되며,
+      학생이 제출할 결과물의 내용을 AI가 생성해 채워 넣는 일은 어떤 단계에서도 허용하지 않습니다.
+      학습 목표가 '영어 글쓰기 능력 향상'이므로, AI가 초안을 대신 써주면 연습 기회 자체가 사라지고 학업 정직성 문제도 발생하기 때문입니다.
+    </Description>
+    <Allowed>
+      <Item>주제 추천: 무엇에 대해 쓸지 선택지를 제안(선택은 학생이 함)</Item>
+      <Item>템플릿 추천: 어울리는 글 구조를 추천 표시(선택은 학생이 함)</Item>
+      <Item>가이드 제공: 각 칸의 작성법 설명과 good/bad 예문 제시</Item>
+      <Item>피드백: 학생이 쓴 개요와 본문에 대한 소크라테스식 질문과 개선 방향 제시</Item>
+    </Allowed>
+    <Prohibited>
+      <Item>개요 칸을 AI 생성 내용으로 자동 채우기</Item>
+      <Item>본문 문단·문장을 AI가 작성해 넣기</Item>
+      <Item>학생이 쓴 문장을 AI가 완성된 문장으로 대체 제시(고쳐 쓴 정답 문장 제공)</Item>
+      <Item>AI 추천 결과를 학생 확인 없이 자동 적용</Item>
+    </Prohibited>
+  </CorePrinciple>
+
   <TargetUser>
     글로벌 환경에서 영어를 모국어로 사용하지 않는(EFL/ESL) 전 세계의 10대 학생들로, 미국식 영어 실력 향상과 자연스럽고 논리적인 영작문 능력 강화를 목표로 하는 학습자들입니다.
   </TargetUser>
@@ -50,7 +71,7 @@
   <Features>
     <Feature>
       <Name>글쓰기 가이드 및 개요 피드백</Name>
-      <Description>3단계에서 선택한 에세이 템플릿(찬반, 문제 해결, 비교 대조)에 맞게 개요 입력 카드를 동적으로 렌더링하고 예시/설명을 제공합니다. 학생이 직접 쓴 개요에 대해 AI가 피드백을 제공(AI 개요 피드백 받기)하거나 자동으로 채우는(AI 개요 초안 채우기) 듀얼 기능을 지원합니다.</Description>
+      <Description>3단계에서 선택한 에세이 템플릿(찬반, 문제 해결, 비교 대조)에 맞게 개요 입력 카드를 동적으로 렌더링하고 예시/설명(guide, good/bad 예문)을 제공합니다. 개요의 모든 칸은 학생이 직접 작성하며, AI는 학생이 쓴 개요에 대한 피드백(AI 개요 피드백 받기)만 제공합니다. AI가 개요를 대신 채워주는 기능은 제공하지 않습니다.</Description>
       <Priority>필수</Priority>
     </Feature>
 
@@ -76,13 +97,15 @@
   <TechnicalSpecifications>
     <AI_Engine>OpenAI Chat Completions API (gpt-4o-mini 모델, JSON Mode 활용)</AI_Engine>
     <Auth_Integration>Firebase Auth (Google 로그인 제공업체 연동 및 drive.file 권한 획득)</Auth_Integration>
-    <Security>보안 조치로 구글 및 OpenAI API 키를 이중 난독화(Base64 인코딩 + 문자열 뒤집기)하여 소스코드 내부 상수로 안전하게 내장하여 별도 설정창 없이 즉시 배포하여 사용 가능하도록 구성</Security>
+    <Security>OpenAI 키는 클라이언트에 두지 않는다. 브라우저는 Cloudflare Worker 프록시(et-openai-proxy)에만 요청하고, 키는 Worker 시크릿에 보관되어 소스코드·번들 어디에도 노출되지 않는다. Worker는 Firebase ID 토큰을 서명 검증해 로그인한 사용자의 요청만 처리하고, 허용 오리진·허용 모델·프롬프트 길이를 제한해 무단 사용과 비용 남용을 차단한다. (과거 소스 내장 난독화 방식은 View Source로 키가 그대로 노출되고 브라우저→OpenAI 직접 호출이 CORS로 차단되어 폐기됨)</Security>
     <Database>Firestore (사용자별 과제 및 문서 매핑 상태의 실시간 보존 및 복원)</Database>
   </TechnicalSpecifications>
 
   <AcceptanceCriteria>
     <Criteria>에세이 구조(TEEL) 가이드가 템플릿별로 시각적 다이어그램(Mermaid)과 카드 형태로 제공된다.</Criteria>
     <Criteria>학생별 흥미와 난이도에 적합한 주제 추천 및 템플릿 추천이 예외 없이 안정적인 JSON 구조로 이루어진다.</Criteria>
+    <Criteria>템플릿 추천은 3단계 진입 시 자동으로 수행되어 추천 배지로 표시되며, 어떤 구조로 쓸지는 학생이 직접 선택한다(자동 선택하지 않는다).</Criteria>
+    <Criteria>개요와 본문의 어떤 입력란도 AI가 생성한 내용으로 채워지지 않으며, 화면 어디에도 대필을 실행하는 버튼이 존재하지 않는다.</Criteria>
     <Criteria>학생이 임베드된 구글 문서 편집기에서 글을 작성하고 저장할 수 있다.</Criteria>
     <Criteria>구글 문서에서 API로 본문을 안전하게 긁어와 정확하고 구체적인 문장/표현 피드백이 실시간으로 제공된다.</Criteria>
     <Criteria>구글 액세스 토큰 만료 시, 오류 알림 창 대신 구글 로그인 창이 팝업으로 연동되어 세션이 자동으로 갱신된다.</Criteria>

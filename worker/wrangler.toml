@@ -1,0 +1,9 @@
+name = "et-openai-proxy"
+main = "src/index.js"
+compatibility_date = "2026-07-01"
+
+# OPENAI_API_KEY is NOT stored here. It is a Worker secret, set once from the
+# terminal so the value never lands in git:
+#   npx wrangler secret put OPENAI_API_KEY
+[vars]
+FIREBASE_PROJECT_ID = "essay-tutor-et"

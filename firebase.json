@@ -1,17 +1,17 @@
 {
-  "functions": {
-    "source": "functions"
-  },
   "hosting": {
     "public": ".",
     "ignore": [
       "firebase.json",
       "**/.*",
+      "**/.*/**",
       "**/node_modules/**",
       "**/*.md",
       "teacher_*.png",
       "edi_sample_*.png",
-      "functions/**"
+      "worker/**",
+      "firestore.rules",
+      "firestore.indexes.json"
     ]
   },
   "firestore": {

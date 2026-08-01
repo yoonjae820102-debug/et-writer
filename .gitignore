@@ -6,6 +6,9 @@ firestore-debug.log
 # Node
 node_modules/
 
+# Cloudflare Worker 로컬 캐시(계정 ID 등이 들어감)
+.wrangler/
+
 # Secrets — never commit raw API keys
 key.txt
 key.txt.txt

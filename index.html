@@ -16,11 +16,26 @@
     <script defer src="/__/firebase/10.12.2/firebase-app-compat.js"></script>
     <script defer src="/__/firebase/10.12.2/firebase-auth-compat.js"></script>
     <script defer src="/__/firebase/10.12.2/firebase-firestore-compat.js"></script>
-    <script defer src="/__/firebase/10.12.2/firebase-functions-compat.js"></script>
     <script defer src="/__/firebase/init.js"></script>
     <script type="module">
         import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
-        mermaid.initialize({ startOnLoad: false, theme: 'default' });
+        // 도식이 앱과 같은 톤으로 보이도록 base 테마를 앱의 Inter/인디고 체계로 맞춘다.
+        // 개별 노드 색은 각 템플릿 diagram의 classDef(서론/본론/결론)에서 지정한다.
+        mermaid.initialize({
+            startOnLoad: false,
+            theme: 'base',
+            // useMaxWidth를 끄지 않으면 도식마다 폭이 달라 컨테이너에 맞춰 서로 다른 배율로
+            // 확대되고, 그 탓에 글자 크기까지 도식마다 달라 보인다. 항상 원래 크기로 그린다.
+            flowchart: { curve: 'basis', nodeSpacing: 55, rankSpacing: 55, padding: 12, useMaxWidth: false },
+            themeVariables: {
+                fontFamily: "'Inter', sans-serif",
+                fontSize: '14px',
+                lineColor: '#c7d2fe',
+                primaryColor: '#eef2ff',
+                primaryBorderColor: '#6366f1',
+                primaryTextColor: '#312e81'
+            }
+        });
         window.mermaid = mermaid;
     </script>
 </head>
@@ -209,7 +224,8 @@
                     <p class="text-gray-600 mb-6">주제에 맞는 템플릿을 선택하고, **5단락 에세이(TEEL 구조)**의 뼈대를 완성하세요.</p>
 
                     <!-- 선택된 주제 표시 영역 -->
-                    <div id="selectedTopicOutlineDisplay" class="bg-indigo-50 border-l-4 border-indigo-600 p-4 rounded-xl mb-8 hidden">
+                    <!-- 개요를 쓰는 내내 주제가 보이도록 스크롤과 무관하게 상단에 고정한다. -->
+                    <div id="selectedTopicOutlineDisplay" class="sticky top-2 z-30 bg-indigo-50 border-l-4 border-indigo-600 p-4 rounded-xl mb-8 shadow-sm hidden">
                         <p class="text-[10px] text-indigo-500 font-bold uppercase tracking-wider">선택된 주제 (Selected Topic)</p>
                         <h4 id="outlineSelectedTopicTitle" class="font-bold text-indigo-900 mt-0.5 text-base"></h4>
                         <p id="outlineSelectedTopicDesc" class="text-xs text-indigo-700 mt-1"></p>
@@ -219,9 +235,8 @@
                     <div class="mb-10">
                         <div class="flex justify-between items-center mb-4">
                             <h3 class="font-bold text-gray-800"><i class="fas fa-layer-group text-purple-500 mr-2"></i> 1. 템플릿 선택</h3>
-                            <button onclick="recommendTemplates()" id="recommendTempBtn" class="text-sm bg-purple-100 hover:bg-purple-200 text-purple-700 px-3 py-1.5 rounded-lg font-bold transition">
-                                <i class="fas fa-magic mr-1"></i> AI 템플릿 추천받기
-                            </button>
+                            <!-- 추천은 3단계 진입 시 자동으로 실행된다(버튼 없음). 여기는 상태만 표시. -->
+                            <span id="recommendStatus" class="text-sm text-purple-700 font-bold hidden"></span>
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="templateSelectorContainer">
                             <!-- JS로 동적 생성됨 -->
@@ -231,15 +246,12 @@
                     <!-- 동적 개요 입력란 -->
                     <div id="outlineEditorContainer" class="hidden">
                         <!-- 다이어그램 렌더링 영역 -->
-                        <div id="templateDiagramContainer" class="mb-8 w-full overflow-x-auto bg-white rounded-2xl p-6 border-2 border-indigo-50 flex justify-center items-center min-h-[150px] shadow-sm transition-all">
+                        <!-- 템플릿을 바꿔도 박스 크기가 변하지 않도록 높이를 고정하고 도식을 가운데 정렬한다. -->
+                        <div id="templateDiagramContainer" class="mb-8 w-full overflow-x-auto bg-white rounded-2xl p-6 border-2 border-indigo-50 flex justify-center items-center h-[440px] shadow-sm transition-all">
                         </div>
                         <div class="flex justify-between items-center mb-4">
                             <h3 class="font-bold text-gray-800"><i class="fas fa-edit text-indigo-600 mr-2"></i> 2. 개요 작성</h3>
                             <div class="flex items-center space-x-2">
-                                <button onclick="generateOutline()" id="genOutlineBtn" class="text-sm bg-purple-100 hover:bg-purple-200 text-purple-700 px-3 py-2 rounded-lg font-bold transition flex items-center space-x-1">
-                                    <i class="fas fa-magic mr-1"></i>
-                                    <span>AI 개요 초안 채우기</span>
-                                </button>
                                 <button onclick="requestOutlineFeedback()" id="outlineFeedbackBtn" class="text-sm bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-bold transition shadow-sm flex items-center space-x-2">
                                     <i class="fas fa-comment-medical"></i>
                                     <span>AI 개요 피드백 받기</span>
@@ -358,19 +370,30 @@
 
         updateStepperUI(1);
 
+        // 세 템플릿의 도식이 한 벌처럼 보이도록 색·굵기를 한 곳에서만 정의한다.
+        // 역할별 색은 아래 개요 입력란의 서론(파랑)·결론(인디고) 색과 같은 계열로 맞췄다.
+        const DIAGRAM_STYLE = `
+    classDef intro fill:#eff6ff,stroke:#3b82f6,stroke-width:2px,color:#1e3a8a
+    classDef body fill:#f5f3ff,stroke:#8b5cf6,stroke-width:2px,color:#4c1d95
+    classDef conclusion fill:#eef2ff,stroke:#4f46e5,stroke-width:2.5px,color:#312e81
+    class A intro
+    class B,C,D body
+    class E conclusion`;
+
         const essayTemplates = {
             argumentative: {
                 id: 'argumentative',
                 name: "찬반 논설문 (Argumentative)",
                 icon: "fa-balance-scale",
                 desc: "주장에 대한 근거와 반론을 제시하는 구조",
-                diagram: `graph LR
-    A[서론] --> B[본론 1: 주된 근거]
-    A --> C[본론 2: 추가 근거]
-    A --> D[본론 3: 반론 및 재반박]
-    B --> E[결론: 요약 및 제언]
+                diagram: `graph TD
+    A["서론<br/>주장 제시"] --> B["본론 1<br/>주된 근거"]
+    A --> C["본론 2<br/>추가 근거"]
+    A --> D["본론 3<br/>반론 반박"]
+    B --> E["결론<br/>요약 제언"]
     C --> E
-    D --> E`,
+    D --> E
+${DIAGRAM_STYLE}`,
                 blocks: [
                     { id: "intro", title: "서론 (Introduction)", color: "blue", fields: [
                         { id: "hook", label: "Hook (주의 끌기)", placeholder: "독자의 흥미를 끄는 문장", guide: "독자의 관심을 끌고 흥미를 유도하는 질문, 통계, 명언 또는 흥미로운 사실을 제시합니다.", good: "Every year, millions of plastic straws end up in our oceans, threatening marine ecosystems.", bad: "I am going to write about plastic pollution in this essay." },
@@ -408,11 +431,12 @@
                 icon: "fa-tools",
                 desc: "문제 상황을 제시하고 해결책을 모색하는 구조",
                 diagram: `graph TD
-    A[서론: 문제 제기] --> B[본론 1: 문제 원인 및 심각성 분석]
-    B --> C[본론 2: 첫 번째 해결 방안]
-    B --> D[본론 3: 두 번째 해결 방안]
-    C --> E[결론: 해결 촉구 및 마무리]
-    D --> E`,
+    A["서론<br/>문제 제기"] --> B["본론 1<br/>원인 분석"]
+    B --> C["본론 2<br/>해결책 1"]
+    B --> D["본론 3<br/>해결책 2"]
+    C --> E["결론<br/>실천 촉구"]
+    D --> E
+${DIAGRAM_STYLE}`,
                 blocks: [
                     { id: "intro", title: "서론 (Introduction)", color: "blue", fields: [
                         { id: "hook", label: "Hook (주의 끌기)", placeholder: "문제의 심각성을 알리는 흥미로운 문장", guide: "문제의 심각성이나 시급함을 알리는 충격적인 통계, 질문, 또는 묘사로 관심을 끕니다.", good: "By 2050, there could be more plastic than fish in our oceans.", bad: "There is a big problem in our world today." },
@@ -450,12 +474,13 @@
                 icon: "fa-not-equal",
                 desc: "두 가지 대상의 공통점과 차이점을 분석하는 구조",
                 diagram: `graph TD
-    A[서론: 두 대상 소개] --> B[본론 1: 공통점 분석]
-    A --> C[본론 2: 첫 번째 대상의 차이점]
-    A --> D[본론 3: 두 번째 대상의 차이점]
-    B --> E[결론: 최종 평가 및 시사점]
+    A["서론<br/>대상 소개"] --> B["본론 1<br/>공통 특징"]
+    A --> C["본론 2<br/>차이점 1"]
+    A --> D["본론 3<br/>차이점 2"]
+    B --> E["결론<br/>최종 평가"]
     C --> E
-    D --> E`,
+    D --> E
+${DIAGRAM_STYLE}`,
                 blocks: [
                     { id: "intro", title: "서론 (Introduction)", color: "blue", fields: [
                         { id: "hook", label: "Hook (주의 끌기)", placeholder: "두 대상에 대한 흥미로운 문장", guide: "비교 대조할 두 대상에 대해 독자의 흥미를 유발할 수 있는 흥미진진한 질문이나 사실을 밝힙니다.", good: "While both print books and e-books convey the same stories, they offer vastly different reading experiences.", bad: "I will compare print books and e-books in this essay." },
@@ -514,6 +539,19 @@
             `}).join('');
         }
 
+        // mermaid는 글자 수에 맞춰 박스 폭을 정하므로 노드마다 몇 px씩 어긋난다.
+        // 라벨 길이를 이미 맞춰놨기 때문에 차이는 작고, 여기서 가장 넓은 박스에 맞춰 스냅한다.
+        // 높이는 모든 라벨이 2줄이라 이미 같으므로 건드리지 않는다(화살표 끝이 가려지지 않게).
+        function unifyDiagramNodeWidths(container) {
+            const rects = [...container.querySelectorAll('g.node rect')];
+            if (!rects.length) return;
+            const maxWidth = Math.max(...rects.map(r => r.width.baseVal.value));
+            rects.forEach(r => {
+                r.setAttribute('width', maxWidth);
+                r.setAttribute('x', -maxWidth / 2);
+            });
+        }
+
         async function selectTemplate(id) {
             currentTemplateId = id;
             renderTemplateSelectors();
@@ -526,6 +564,7 @@
                 diagramContainer.innerHTML = `<pre class="mermaid">${template.diagram}</pre>`;
                 try {
                     await window.mermaid.run({ nodes: diagramContainer.querySelectorAll('.mermaid') });
+                    unifyDiagramNodeWidths(diagramContainer);
                 } catch (e) {
                     console.error("Mermaid error:", e);
                 }
@@ -552,81 +591,6 @@
                     </ul>
                 </div>
             `).join('');
-        }
-
-        async function generateOutline() {
-            if(!currentTemplateId) {
-                alert("먼저 위에서 템플릿을 선택해주세요.");
-                return;
-            }
-
-            const promptInput = document.getElementById('assignmentPrompt').value;
-            const selectedTopicNode = document.querySelector('input[name="topic"]:checked');
-            let topicText = "";
-            let topicDesc = "";
-            if (selectedTopicNode) {
-                if (selectedTopicNode.value === 'custom') {
-                    topicText = document.getElementById('customTopicTitle').value;
-                    topicDesc = document.getElementById('customTopicDesc').value;
-                } else {
-                    const titleEl = document.getElementById(selectedTopicNode.value + 'Title');
-                    const descEl = document.getElementById(selectedTopicNode.value + 'Desc');
-                    if(titleEl) topicText = titleEl.innerText;
-                    if(descEl) topicDesc = descEl.innerText;
-                }
-            }
-
-            if (!requireSignIn()) return;
-
-            const btn = document.getElementById('genOutlineBtn');
-            const originalHtml = btn.innerHTML;
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> 초안 작성 중...';
-            btn.disabled = true;
-
-            const tmpl = essayTemplates[currentTemplateId];
-            
-            // Generate expected JSON format
-            let expectedJsonFormat = {};
-            tmpl.blocks.forEach(block => {
-                block.fields.forEach(field => {
-                    expectedJsonFormat[`out_${block.id}_${field.id}`] = `Content for ${field.label}`;
-                });
-            });
-
-
-            try {
-                const text = await callOpenAI(`You are an expert English writing tutor. Create a detailed outline for an essay.
-Assignment: "${promptInput}"
-Selected Topic: "${topicText}"
-Topic Details: "${topicDesc}"
-Template Structure: ${tmpl.name}
-
-Fill in the content for each field of the outline based on the TEEL structure or the template's specified fields.
-Write the outline content in English, but keep it concise and academic.
-Respond ONLY with a valid JSON object using the exact keys below. Do not use markdown blocks.
-Format exactly like this:
-${JSON.stringify(expectedJsonFormat, null, 2)}`, 0.7);
-                const outlineData = parseAIJson(text);
-
-                // Fill the fields
-                for(const key in outlineData) {
-                    const el = document.getElementById(key);
-                    if(el) {
-                        el.value = outlineData[key];
-                    }
-                }
-                
-                // Trigger updates
-                renderReferencePanel();
-                saveDraftToFirestore();
-
-            } catch (error) {
-                console.error(error);
-                alert("개요 생성 중 오류가 발생했습니다: " + error.message);
-            } finally {
-                btn.innerHTML = originalHtml;
-                btn.disabled = false;
-            }
         }
 
         function checkFirebaseReady() {
@@ -958,9 +922,12 @@ ${JSON.stringify(expectedJsonFormat, null, 2)}`, 0.7);
             }
         }
 
-        // === AI 호출은 전부 서버(Cloud Functions)를 경유한다 ===
-        // 브라우저에 키를 두면 난독화를 해도 소스 보기로 100% 노출되므로, 키는
-        // Secret Manager에만 두고 functions/index.js 의 chat 함수가 대신 호출한다.
+        // === AI 호출은 전부 서버(Cloudflare Worker)를 경유한다 ===
+        // 브라우저에 키를 두면 난독화를 해도 소스 보기로 100% 노출되고, api.openai.com은
+        // Authorization 헤더가 붙은 POST의 CORS preflight에 응답하지 않아 직접 호출 자체가
+        // 불가능하다. 키는 Worker 시크릿에만 두고 worker/src/index.js 가 대신 호출한다.
+        const AI_PROXY_URL = 'https://et-openai-proxy.leehyle250.workers.dev';
+
         function getModelName() {
             return localStorage.getItem('openaiModel') || 'gpt-4o-mini';
         }
@@ -981,22 +948,39 @@ ${JSON.stringify(expectedJsonFormat, null, 2)}`, 0.7);
         // Prompts instruct the model to reply with raw JSON; callers parse the
         // returned text with parseAIJson() below for robust extraction.
         async function callOpenAI(prompt, temperature = 0.7) {
-            if (!window.firebase || !firebase.functions) {
-                throw new Error('AI 서버에 연결할 수 없습니다. 페이지를 새로고침해주세요.');
+            const user = window.firebase && firebase.auth ? firebase.auth().currentUser : null;
+            if (!user) {
+                throw new Error('로그인이 필요합니다. 구글 로그인 후 다시 시도해주세요.');
             }
-            // 지역을 함수 배포 지역과 맞춰야 호출이 라우팅된다.
-            const chat = firebase.app().functions('asia-northeast3').httpsCallable('chat');
-            let result;
+            // Worker가 이 토큰을 검증해야 익명 사용자가 프록시를 남용할 수 없다.
+            const idToken = await user.getIdToken();
+
+            let response;
             try {
-                result = await chat({ prompt, temperature, model: getModelName() });
-            } catch (err) {
-                // Callable 오류는 서버가 내려준 사용자용 메시지를 그대로 보여준다.
-                if (err && err.code === 'functions/unauthenticated') {
-                    throw new Error('로그인이 필요합니다. 구글 로그인 후 다시 시도해주세요.');
-                }
-                throw new Error((err && err.message) ? err.message : 'AI 요청이 실패했습니다. 잠시 후 다시 시도해주세요.');
+                response = await fetch(AI_PROXY_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${idToken}`
+                    },
+                    body: JSON.stringify({ prompt, temperature, model: getModelName() })
+                });
+            } catch (netErr) {
+                throw new Error('AI 서버에 연결하지 못했습니다. 인터넷 연결을 확인해주세요.');
             }
-            const content = result && result.data ? result.data.content : null;
+
+            let data = null;
+            try { data = await response.json(); } catch (e) { data = null; }
+
+            if (!response.ok) {
+                // Worker는 사용자에게 보여줄 메시지만 내려준다(키·계정 정보 노출 방지).
+                const msg = (data && data.error)
+                    ? data.error
+                    : `AI 요청이 실패했습니다 (HTTP ${response.status}). 잠시 후 다시 시도해주세요.`;
+                throw new Error(msg);
+            }
+
+            const content = data ? data.content : null;
             if (!content) throw new Error('AI 응답이 비어 있습니다. 잠시 후 다시 시도해주세요.');
             return content;
         }
@@ -1158,11 +1142,10 @@ Format exactly like this: [{"title": "Topic A Title", "desc": "Short description
 
             if (!requireSignIn()) return;
 
-            const btn = document.getElementById('recommendTempBtn');
-            const originalHtml = btn ? btn.innerHTML : '';
-            if (btn) {
-                btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> 추천 중...';
-                btn.disabled = true;
+            const status = document.getElementById('recommendStatus');
+            if (status) {
+                status.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> AI가 어울리는 구조를 찾는 중...';
+                status.classList.remove('hidden');
             }
 
 
@@ -1180,20 +1163,15 @@ Available templates:
 Respond ONLY with a valid JSON array of strings containing the selected template IDs. Example: ["argumentative", "problemSolution"]`, 0.5);
                 recommendedTemplates = parseAIJson(text);
 
+                // 추천 배지만 표시하고, 어떤 구조로 쓸지는 학생이 직접 고른다.
                 renderTemplateSelectors();
 
-                // Automatically select the first recommended template
-                if (recommendedTemplates && recommendedTemplates.length > 0) {
-                    selectTemplate(recommendedTemplates[0]);
+                if (status) {
+                    status.innerHTML = '<i class="fas fa-star mr-1"></i> AI 추천 구조에 표시했어요. 직접 골라보세요.';
                 }
-
             } catch (error) {
                 console.error("Template recommendation error:", error);
-            } finally {
-                if (btn) {
-                    btn.innerHTML = originalHtml;
-                    btn.disabled = false;
-                }
+                if (status) status.classList.add('hidden');
             }
         }
 
