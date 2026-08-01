@@ -12,6 +12,16 @@
         /* justify-center로 가운데 정렬하면 도식이 컨테이너보다 넓을 때 왼쪽으로 넘친 부분이
            스크롤로 닿지 않는다. 대신 자식에 margin:auto를 줘서 가운데 정렬과 스크롤을 모두 얻는다. */
         #templateDiagramContainer > * { margin: auto; }
+        /* 개요 요약 패널 고정. Tailwind CDN의 JIT 생성에 기대지 않도록 직접 정의한다.
+           top 값은 위쪽 '선택된 주제' 고정 박스(top:0.5rem, 높이 약 5rem) 아래로 잡았다. */
+        @media (min-width: 1024px) {
+            #outlineLivePanel {
+                position: sticky;
+                top: 7rem;
+                max-height: calc(100vh - 8rem);
+                overflow-y: auto;
+            }
+        }
         .tab-content { display: none; }
         .tab-content.active { display: block; }
     </style>
@@ -261,8 +271,22 @@
                                 </button>
                             </div>
                         </div>
-                        <div id="dynamicOutlineFields" class="space-y-6">
-                            <!-- JS로 동적 생성됨 -->
+                        <!-- 입력란(넓게) + 지금까지 쓴 내용(고정 패널). 큰 화면에서만 2단으로 나뉜다. -->
+                        <div class="grid lg:grid-cols-3 gap-6 items-start">
+                            <div id="dynamicOutlineFields" class="lg:col-span-2 space-y-6">
+                                <!-- JS로 동적 생성됨 -->
+                            </div>
+
+                            <!-- 스크롤해도 지금까지 쓴 개요가 계속 보이도록 고정한다.
+                                 top 값은 위쪽 '선택된 주제' 고정 박스에 가리지 않도록 그 아래로 잡았다. -->
+                            <aside id="outlineLivePanel" class="lg:col-span-1 bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+                                <h4 class="font-bold text-gray-800 mb-3 pb-2 border-b border-gray-100 text-sm">
+                                    <i class="fas fa-map mr-2 text-indigo-500"></i>지금까지 쓴 개요
+                                </h4>
+                                <div id="outlineLivePanelContent" class="space-y-3">
+                                    <!-- renderReferencePanel()이 채운다 -->
+                                </div>
+                            </aside>
                         </div>
 
                         <!-- 개요 피드백 표시 영역 -->
@@ -559,8 +583,9 @@ ${DIAGRAM_STYLE}`,
             currentTemplateId = id;
             renderTemplateSelectors();
             renderDynamicOutlineFields();
+            renderReferencePanel();
             document.getElementById('outlineEditorContainer').classList.remove('hidden');
-            
+
             const template = essayTemplates[id];
             const diagramContainer = document.getElementById('templateDiagramContainer');
             if (template && template.diagram && window.mermaid) {
@@ -578,22 +603,44 @@ ${DIAGRAM_STYLE}`,
             scheduleAutoSave();
         }
 
+        // 학생이 쓴 문장을 그대로 innerHTML에 넣으므로 이스케이프한다.
+        function escapeHtml(value) {
+            return String(value).replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
+        }
+
+        // 3단계 고정 패널과 4단계 참조 패널이 같은 내용을 보여주므로 한 곳에서 만든다.
+        function buildOutlineSummaryHtml(template, onlyFilled) {
+            return template.blocks.map(block => {
+                const items = block.fields.map(f => {
+                    const val = document.getElementById(`out_${block.id}_${f.id}`)?.value;
+                    return val
+                        ? `<li class="text-gray-700 text-sm"><strong>${escapeHtml(f.label.split(' - ')[0])}:</strong> ${escapeHtml(val)}</li>`
+                        : '';
+                }).filter(Boolean).join('');
+                if (onlyFilled && !items) return '';
+                return `
+                <div class="bg-${block.color}-50/50 p-4 rounded-xl border border-${block.color}-100">
+                    <span class="font-bold text-${block.color}-700 block mb-2">${escapeHtml(block.title)}</span>
+                    <ul class="space-y-1">${items}</ul>
+                </div>`;
+            }).filter(Boolean).join('');
+        }
+
         function renderReferencePanel() {
-            const container = document.getElementById('referencePanelDynamic');
             const template = essayTemplates[currentTemplateId];
             if (!template) return;
-            
-            container.innerHTML = template.blocks.map(block => `
-                <div class="bg-${block.color}-50/50 p-4 rounded-xl border border-${block.color}-100">
-                    <span class="font-bold text-${block.color}-700 block mb-2">${block.title}</span>
-                    <ul class="space-y-1">
-                        ${block.fields.map(f => {
-                            const val = document.getElementById(`out_${block.id}_${f.id}`)?.value;
-                            return val ? `<li class="text-gray-700 text-sm"><strong>${f.label.split(' - ')[0]}:</strong> ${val}</li>` : '';
-                        }).filter(Boolean).join('')}
-                    </ul>
-                </div>
-            `).join('');
+
+            const full = document.getElementById('referencePanelDynamic');
+            if (full) full.innerHTML = buildOutlineSummaryHtml(template, false);
+
+            // 3단계 고정 패널은 빈 칸까지 늘어놓으면 길기만 해서 채운 것만 보여준다.
+            const live = document.getElementById('outlineLivePanelContent');
+            if (live) {
+                live.innerHTML = buildOutlineSummaryHtml(template, true)
+                    || '<p class="text-gray-400 text-sm italic">왼쪽 칸을 채우면 여기에 모아서 보여드려요.</p>';
+            }
         }
 
         function checkFirebaseReady() {
