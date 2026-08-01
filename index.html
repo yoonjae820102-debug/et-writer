@@ -12,16 +12,34 @@
         /* justify-center로 가운데 정렬하면 도식이 컨테이너보다 넓을 때 왼쪽으로 넘친 부분이
            스크롤로 닿지 않는다. 대신 자식에 margin:auto를 줘서 가운데 정렬과 스크롤을 모두 얻는다. */
         #templateDiagramContainer > * { margin: auto; }
-        /* 개요 요약 패널 고정. Tailwind CDN의 JIT 생성에 기대지 않도록 직접 정의한다.
-           top 값은 위쪽 '선택된 주제' 고정 박스(top:0.5rem, 높이 약 5rem) 아래로 잡았다. */
-        @media (min-width: 1024px) {
-            #outlineLivePanel {
-                position: sticky;
-                top: 7rem;
-                max-height: calc(100vh - 8rem);
-                overflow-y: auto;
-            }
+        /* 개요 창: 원하는 자리로 끌어다 놓고 폭을 조절하는 떠 있는 창.
+           Tailwind CDN의 JIT 생성에 기대지 않도록 직접 정의한다. */
+        #outlineLivePanel {
+            position: fixed;
+            z-index: 40;
+            width: 320px;
+            min-width: 200px;
+            max-width: 95vw;
+            /* resize를 쓰려면 overflow가 visible이 아니어야 한다. 폭만 조절하게 horizontal. */
+            resize: horizontal;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            max-height: 75vh;
         }
+        #outlineLivePanel.is-hidden { display: none; }
+        /* 헤더가 드래그 손잡이다. 드래그 중 텍스트가 선택되지 않도록 막는다. */
+        #outlineLivePanelHandle {
+            cursor: move;
+            user-select: none;
+            flex: 0 0 auto;
+        }
+        /* 내용만 스크롤되고 헤더는 항상 보이게 */
+        #outlineLivePanelContent { overflow-y: auto; flex: 1 1 auto; }
+        #outlineLivePanel.is-dragging { opacity: 0.85; }
+        /* 복구 버튼은 Tailwind의 hidden/flex가 서로 충돌하지 않도록 직접 제어한다. */
+        #showOutlinePanelBtn { display: none; }
+        #showOutlinePanelBtn.is-visible { display: inline-flex; }
         .tab-content { display: none; }
         .tab-content.active { display: block; }
     </style>
@@ -266,29 +284,35 @@
                         <div class="flex justify-between items-center mb-4">
                             <h3 class="font-bold text-gray-800"><i class="fas fa-edit text-indigo-600 mr-2"></i> 2. 개요 작성</h3>
                             <div class="flex items-center space-x-2">
+                                <!-- 패널을 닫았을 때만 보이는 복구 버튼 -->
+                                <button onclick="showOutlinePanel()" id="showOutlinePanelBtn" class="text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg font-bold transition items-center">
+                                    <i class="fas fa-map mr-1.5"></i> 개요 창 보기
+                                </button>
                                 <button onclick="requestOutlineFeedback()" id="outlineFeedbackBtn" class="text-sm bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-bold transition shadow-sm flex items-center space-x-2">
                                     <i class="fas fa-comment-medical"></i>
                                     <span>AI 개요 피드백 받기</span>
                                 </button>
                             </div>
                         </div>
-                        <!-- 입력란(넓게) + 지금까지 쓴 내용(고정 패널). 큰 화면에서만 2단으로 나뉜다. -->
-                        <div class="grid lg:grid-cols-3 gap-6 items-start">
-                            <div id="dynamicOutlineFields" class="lg:col-span-2 space-y-6">
-                                <!-- JS로 동적 생성됨 -->
-                            </div>
-
-                            <!-- 스크롤해도 지금까지 쓴 개요가 계속 보이도록 고정한다.
-                                 top 값은 위쪽 '선택된 주제' 고정 박스에 가리지 않도록 그 아래로 잡았다. -->
-                            <aside id="outlineLivePanel" class="lg:col-span-1 bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
-                                <h4 class="font-bold text-gray-800 mb-3 pb-2 border-b border-gray-100 text-sm">
-                                    <i class="fas fa-map mr-2 text-indigo-500"></i>지금까지 쓴 개요
-                                </h4>
-                                <div id="outlineLivePanelContent" class="space-y-3">
-                                    <!-- renderReferencePanel()이 채운다 -->
-                                </div>
-                            </aside>
+                        <div id="dynamicOutlineFields" class="space-y-6">
+                            <!-- JS로 동적 생성됨 -->
                         </div>
+
+                        <!-- 지금까지 쓴 개요: 원하는 자리로 끌어다 놓고 폭을 조절할 수 있는 떠 있는 창.
+                             step3 안에 두었기 때문에 다른 단계로 가면 조상이 display:none 되어 함께 사라진다. -->
+                        <aside id="outlineLivePanel" class="bg-white rounded-2xl border border-gray-200 shadow-xl">
+                            <div id="outlineLivePanelHandle" class="flex items-center justify-between gap-2 px-4 py-3 border-b border-gray-100 rounded-t-2xl bg-gray-50">
+                                <h4 class="font-bold text-gray-800 text-sm truncate">
+                                    <i class="fas fa-grip-vertical mr-2 text-gray-400"></i>지금까지 쓴 개요
+                                </h4>
+                                <button onclick="hideOutlinePanel()" id="hideOutlinePanelBtn" title="닫기" class="text-gray-400 hover:text-gray-700 hover:bg-gray-200 w-7 h-7 rounded-lg transition flex items-center justify-center shrink-0">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                            <div id="outlineLivePanelContent" class="space-y-3 px-4 py-4">
+                                <!-- renderReferencePanel()이 채운다 -->
+                            </div>
+                        </aside>
 
                         <!-- 개요 피드백 표시 영역 -->
                         <div id="outlineFeedbackContainer" class="hidden mt-8 bg-purple-50 border border-purple-200 rounded-2xl p-6 shadow-sm">
@@ -549,6 +573,7 @@ ${DIAGRAM_STYLE}`,
 
         document.addEventListener('DOMContentLoaded', () => {
             renderTemplateSelectors();
+            initOutlinePanel();
             checkFirebaseReady();
             setupInputListeners();
         });
@@ -627,6 +652,8 @@ ${DIAGRAM_STYLE}`,
             renderDynamicOutlineFields();
             renderReferencePanel();
             document.getElementById('outlineEditorContainer').classList.remove('hidden');
+            // 여기서 처음 화면에 나타나므로, 저장된 위치가 지금 창 크기를 벗어나지 않는지 확인한다.
+            clampOutlinePanel();
 
             const template = essayTemplates[id];
             const diagramContainer = document.getElementById('templateDiagramContainer');
@@ -668,6 +695,103 @@ ${DIAGRAM_STYLE}`,
                     <ul class="space-y-1">${items}</ul>
                 </div>`;
             }).filter(Boolean).join('');
+        }
+
+        // === 개요 창: 드래그 이동 / 폭 조절 / 숨기기 ===
+        const OUTLINE_PANEL_KEY = 'outlinePanel';
+
+        function readOutlinePanelState() {
+            try { return JSON.parse(localStorage.getItem(OUTLINE_PANEL_KEY)) || {}; }
+            catch (e) { return {}; }
+        }
+
+        function writeOutlinePanelState(patch) {
+            try {
+                localStorage.setItem(OUTLINE_PANEL_KEY,
+                    JSON.stringify(Object.assign(readOutlinePanelState(), patch)));
+            } catch (e) {}
+        }
+
+        // 창을 화면 밖으로 끌고 나가면 다시 잡을 수 없으므로 항상 화면 안으로 되돌린다.
+        function clampOutlinePanel() {
+            const panel = document.getElementById('outlineLivePanel');
+            if (!panel || panel.classList.contains('is-hidden')) return;
+            const rect = panel.getBoundingClientRect();
+            if (!rect.width && !rect.height) return; // 아직 화면에 없으면 계산하지 않는다
+            const left = Math.min(Math.max(parseFloat(panel.style.left) || 0, 0), Math.max(0, window.innerWidth - rect.width));
+            const top = Math.min(Math.max(parseFloat(panel.style.top) || 0, 0), Math.max(0, window.innerHeight - rect.height));
+            panel.style.left = left + 'px';
+            panel.style.top = top + 'px';
+        }
+
+        function hideOutlinePanel() {
+            document.getElementById('outlineLivePanel').classList.add('is-hidden');
+            document.getElementById('showOutlinePanelBtn').classList.add('is-visible');
+            writeOutlinePanelState({ hidden: true });
+        }
+
+        function showOutlinePanel() {
+            document.getElementById('outlineLivePanel').classList.remove('is-hidden');
+            document.getElementById('showOutlinePanelBtn').classList.remove('is-visible');
+            writeOutlinePanelState({ hidden: false });
+            clampOutlinePanel();
+        }
+
+        function initOutlinePanel() {
+            const panel = document.getElementById('outlineLivePanel');
+            const handle = document.getElementById('outlineLivePanelHandle');
+            if (!panel || !handle) return;
+
+            const saved = readOutlinePanelState();
+            const width = saved.width || 320;
+            panel.style.width = width + 'px';
+            // 기본 자리는 오른쪽 위 — 입력란을 가리지 않는 위치.
+            panel.style.left = (saved.left !== undefined ? saved.left : Math.max(16, window.innerWidth - width - 24)) + 'px';
+            panel.style.top = (saved.top !== undefined ? saved.top : 120) + 'px';
+            if (saved.hidden) hideOutlinePanel(); else showOutlinePanel();
+
+            let startX = 0, startY = 0, startLeft = 0, startTop = 0;
+
+            handle.addEventListener('pointerdown', (e) => {
+                if (e.target.closest('#hideOutlinePanelBtn')) return; // 닫기 버튼 클릭은 드래그가 아니다
+                startX = e.clientX;
+                startY = e.clientY;
+                startLeft = parseFloat(panel.style.left) || 0;
+                startTop = parseFloat(panel.style.top) || 0;
+                panel.classList.add('is-dragging');
+                handle.setPointerCapture(e.pointerId);
+                e.preventDefault();
+            });
+
+            handle.addEventListener('pointermove', (e) => {
+                if (!panel.classList.contains('is-dragging')) return;
+                panel.style.left = (startLeft + e.clientX - startX) + 'px';
+                panel.style.top = (startTop + e.clientY - startY) + 'px';
+            });
+
+            const endDrag = (e) => {
+                if (!panel.classList.contains('is-dragging')) return;
+                panel.classList.remove('is-dragging');
+                try { handle.releasePointerCapture(e.pointerId); } catch (err) {}
+                clampOutlinePanel();
+                writeOutlinePanelState({
+                    left: parseFloat(panel.style.left),
+                    top: parseFloat(panel.style.top)
+                });
+            };
+            handle.addEventListener('pointerup', endDrag);
+            handle.addEventListener('pointercancel', endDrag);
+
+            // resize:horizontal로 바꾼 폭을 기억한다(첫 관측은 초기 크기라 건너뛴다).
+            if (window.ResizeObserver) {
+                let first = true;
+                new ResizeObserver(() => {
+                    if (first) { first = false; return; }
+                    writeOutlinePanelState({ width: panel.offsetWidth });
+                }).observe(panel);
+            }
+
+            window.addEventListener('resize', clampOutlinePanel);
         }
 
         function renderReferencePanel() {
