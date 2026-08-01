@@ -97,23 +97,24 @@
             <div id="progressBar" class="absolute left-0 top-1/2 transform -translate-y-1/2 h-1.5 bg-indigo-600 transition-all duration-500 ease-in-out -z-10 rounded-full" style="width: 0%;"></div>
             
             <div class="flex justify-between items-center">
+                <!-- 진행 표시 전용. 단계 이동은 각 화면의 이전/다음 버튼으로만 한다. -->
                 <!-- Step 1 Indicator -->
-                <div class="step-indicator flex flex-col items-center cursor-pointer relative" onclick="goToStep(1)">
+                <div class="step-indicator flex flex-col items-center relative">
                     <div id="circle-1" class="w-10 h-10 rounded-full flex items-center justify-center font-bold border-4 transition-all duration-300 bg-indigo-600 border-indigo-200 text-white">1</div>
                     <span id="label-1" class="text-xs font-bold mt-2 text-indigo-600 absolute -bottom-6 whitespace-nowrap">과제 공유</span>
                 </div>
                 <!-- Step 2 Indicator -->
-                <div class="step-indicator flex flex-col items-center cursor-pointer relative" onclick="goToStep(2)">
+                <div class="step-indicator flex flex-col items-center relative">
                     <div id="circle-2" class="w-10 h-10 rounded-full flex items-center justify-center font-bold border-4 transition-all duration-300 bg-white border-gray-300 text-gray-400">2</div>
                     <span id="label-2" class="text-xs font-semibold mt-2 text-gray-400 absolute -bottom-6 whitespace-nowrap">주제 선정</span>
                 </div>
                 <!-- Step 3 Indicator -->
-                <div class="step-indicator flex flex-col items-center cursor-pointer relative" onclick="goToStep(3)">
+                <div class="step-indicator flex flex-col items-center relative">
                     <div id="circle-3" class="w-10 h-10 rounded-full flex items-center justify-center font-bold border-4 transition-all duration-300 bg-white border-gray-300 text-gray-400">3</div>
                     <span id="label-3" class="text-xs font-semibold mt-2 text-gray-400 absolute -bottom-6 whitespace-nowrap">개요 짜기</span>
                 </div>
                 <!-- Step 4 Indicator -->
-                <div class="step-indicator flex flex-col items-center cursor-pointer relative" onclick="goToStep(4)">
+                <div class="step-indicator flex flex-col items-center relative">
                     <div id="circle-4" class="w-10 h-10 rounded-full flex items-center justify-center font-bold border-4 transition-all duration-300 bg-white border-gray-300 text-gray-400">4</div>
                     <span id="label-4" class="text-xs font-semibold mt-2 text-gray-400 absolute -bottom-6 whitespace-nowrap">직접 글쓰기</span>
                 </div>
@@ -248,8 +249,8 @@
                     <div class="mb-10">
                         <div class="flex justify-between items-center mb-4">
                             <h3 class="font-bold text-gray-800"><i class="fas fa-layer-group text-purple-500 mr-2"></i> 1. 템플릿 선택</h3>
-                            <!-- 추천은 3단계 진입 시 자동으로 실행된다(버튼 없음). 여기는 상태만 표시. -->
-                            <span id="recommendStatus" class="text-sm text-purple-700 font-bold hidden"></span>
+                            <!-- 템플릿을 바꾸면 입력란이 새로 그려져 써둔 개요가 지워지므로, 잠가서 실수를 막는다. -->
+                            <button onclick="toggleTemplateLock()" id="templateLockBtn" class="hidden"></button>
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="templateSelectorContainer">
                             <!-- JS로 동적 생성됨 -->
@@ -543,6 +544,8 @@ ${DIAGRAM_STYLE}`,
 
         let currentTemplateId = null;
         let recommendedTemplates = [];
+        // 개요를 다 쓴 뒤 실수로 템플릿을 눌러 날리는 걸 막는 잠금(세션 한정, 저장되지 않음).
+        let templateLocked = false;
 
         document.addEventListener('DOMContentLoaded', () => {
             renderTemplateSelectors();
@@ -554,16 +557,45 @@ ${DIAGRAM_STYLE}`,
             const container = document.getElementById('templateSelectorContainer');
             container.innerHTML = Object.values(essayTemplates).map(t => {
                 const isRecommended = recommendedTemplates.includes(t.id);
+                const isCurrent = currentTemplateId === t.id;
                 const badge = isRecommended ? '<span class="absolute -top-3 -right-2 bg-yellow-400 text-yellow-900 text-xs font-bold px-2 py-0.5 rounded-full shadow-sm border border-yellow-200 z-10"><i class="fas fa-star mr-1"></i>추천</span>' : '';
-                const borderClass = currentTemplateId === t.id ? 'border-indigo-600 bg-indigo-50 shadow-md transform scale-[1.02]' : (isRecommended ? 'border-yellow-400 bg-yellow-50/30' : 'border-gray-200 bg-white');
+                const lockBadge = (templateLocked && isCurrent) ? '<span class="absolute -top-3 -left-2 bg-indigo-600 text-white text-xs font-bold px-2 py-0.5 rounded-full shadow-sm z-10"><i class="fas fa-lock mr-1"></i>잠김</span>' : '';
+                const borderClass = isCurrent ? 'border-indigo-600 bg-indigo-50 shadow-md transform scale-[1.02]' : (isRecommended ? 'border-yellow-400 bg-yellow-50/30' : 'border-gray-200 bg-white');
+                // 잠겨 있으면 다른 템플릿은 고를 수 없다는 걸 커서와 흐림으로 먼저 보여준다.
+                const stateClass = !templateLocked
+                    ? 'cursor-pointer hover:border-indigo-400'
+                    : (isCurrent ? 'cursor-default' : 'cursor-not-allowed opacity-50');
                 return `
-                <div class="relative border-2 ${borderClass} rounded-xl p-4 cursor-pointer hover:border-indigo-400 transition duration-200" onclick="selectTemplate('${t.id}')">
+                <div class="relative border-2 ${borderClass} ${stateClass} rounded-xl p-4 transition duration-200" onclick="selectTemplate('${t.id}')">
                     ${badge}
+                    ${lockBadge}
                     <i class="fas ${t.icon} text-2xl ${isRecommended ? 'text-yellow-500' : 'text-indigo-500'} mb-2"></i>
                     <h4 class="font-bold text-gray-800">${t.name}</h4>
                     <p class="text-xs text-gray-500 mt-1">${t.desc}</p>
                 </div>
             `}).join('');
+        }
+
+        // 잠금 버튼은 템플릿을 고른 뒤에만 의미가 있으므로 그 전까지는 감춘다.
+        function renderTemplateLockButton() {
+            const btn = document.getElementById('templateLockBtn');
+            if (!btn) return;
+            if (!currentTemplateId) {
+                btn.classList.add('hidden');
+                return;
+            }
+            btn.className = 'text-sm px-3 py-1.5 rounded-lg font-bold transition flex items-center ' + (templateLocked
+                ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                : 'bg-gray-100 hover:bg-gray-200 text-gray-700');
+            btn.innerHTML = templateLocked
+                ? '<i class="fas fa-lock mr-1.5"></i> 잠금 해제'
+                : '<i class="fas fa-lock-open mr-1.5"></i> 템플릿 잠금';
+        }
+
+        function toggleTemplateLock() {
+            templateLocked = !templateLocked;
+            renderTemplateLockButton();
+            renderTemplateSelectors();
         }
 
         // mermaid는 글자 수에 맞춰 박스 폭을 정하므로 노드마다 몇 px씩 어긋난다.
@@ -580,8 +612,18 @@ ${DIAGRAM_STYLE}`,
         }
 
         async function selectTemplate(id) {
+            // 잠금 중에는 아무 카드도 반응하지 않는다. 같은 템플릿이라도 다시 그리면
+            // 입력란이 새로 만들어져 써둔 개요가 함께 지워지기 때문이다.
+            if (templateLocked) {
+                if (id !== currentTemplateId) {
+                    alert("템플릿이 잠겨 있어요. 바꾸려면 먼저 '잠금 해제'를 눌러주세요.\n(바꾸면 지금까지 쓴 개요가 지워집니다.)");
+                }
+                return;
+            }
+
             currentTemplateId = id;
             renderTemplateSelectors();
+            renderTemplateLockButton();
             renderDynamicOutlineFields();
             renderReferencePanel();
             document.getElementById('outlineEditorContainer').classList.remove('hidden');
@@ -845,6 +887,7 @@ ${DIAGRAM_STYLE}`,
                     if (data.currentTemplateId) {
                         currentTemplateId = data.currentTemplateId;
                         renderTemplateSelectors();
+                        renderTemplateLockButton();
                         renderDynamicOutlineFields();
                         document.getElementById('outlineEditorContainer').classList.remove('hidden');
                         
@@ -1192,13 +1235,6 @@ Format exactly like this: [{"title": "Topic A Title", "desc": "Short description
 
             if (!requireSignIn()) return;
 
-            const status = document.getElementById('recommendStatus');
-            if (status) {
-                status.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> AI가 어울리는 구조를 찾는 중...';
-                status.classList.remove('hidden');
-            }
-
-
             try {
                 const text = await callOpenAI(`You are an expert English writing tutor. The user is writing an essay.
 Assignment: "${promptInput}"
@@ -1215,13 +1251,8 @@ Respond ONLY with a valid JSON array of strings containing the selected template
 
                 // 추천 배지만 표시하고, 어떤 구조로 쓸지는 학생이 직접 고른다.
                 renderTemplateSelectors();
-
-                if (status) {
-                    status.innerHTML = '<i class="fas fa-star mr-1"></i> AI 추천 구조에 표시했어요. 직접 골라보세요.';
-                }
             } catch (error) {
                 console.error("Template recommendation error:", error);
-                if (status) status.classList.add('hidden');
             }
         }
 
