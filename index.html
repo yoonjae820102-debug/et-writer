@@ -42,10 +42,13 @@
         #showOutlinePanelBtn.is-visible { display: inline-flex; }
         /* 개요 입력칸: 내용이 길어지면 다음 줄로 넘긴다. 높이는 JS가 내용에 맞춰 늘린다. */
         .dynamic-outline-input {
-            resize: vertical;
+            /* 높이는 내용에 맞춰 자동으로 늘어나므로 손잡이로 따로 조절하지 않는다. */
+            resize: none;
             overflow-y: hidden;
             white-space: pre-wrap;
             overflow-wrap: anywhere;
+            /* 높이 계산이 실패하는 상황에서도 칸이 납작해지지 않게 하는 안전장치(두 줄 분량) */
+            min-height: 4.25rem;
         }
         /* 개요 창 내용도 같은 규칙으로 줄바꿈(긴 URL·공백 없는 문자열까지 강제로 넘김) */
         #outlineLivePanelContent, #referencePanelDynamic {
@@ -678,6 +681,8 @@ ${DIAGRAM_STYLE}`,
             renderDynamicOutlineFields();
             renderReferencePanel();
             openOutlineEditor();
+            // 높이는 화면에 보이게 된 뒤에야 잴 수 있으므로 여기서 다시 맞춘다.
+            autoGrowAllOutlineInputs();
             // 여기서 처음 화면에 나타나므로, 저장된 위치가 지금 창 크기를 벗어나지 않는지 확인한다.
             clampOutlinePanel();
 
@@ -939,7 +944,17 @@ ${DIAGRAM_STYLE}`,
             `).join('');
             
             document.querySelectorAll('.dynamic-outline-input').forEach(input => {
+                // 개요 한 칸은 문장 하나라서 직접 줄을 나누지 않는다. 줄바꿈은 폭에 맞춰 저절로 된다.
+                input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') e.preventDefault();
+                });
                 input.addEventListener('input', () => {
+                    // 붙여넣기로 들어온 줄바꿈은 공백으로 바꾼다(커서 위치는 유지).
+                    if (input.value.includes('\n')) {
+                        const pos = input.selectionStart;
+                        input.value = input.value.replace(/\s*\n+\s*/g, ' ');
+                        input.setSelectionRange(pos, pos);
+                    }
                     autoGrowOutlineInput(input);
                     renderReferencePanel();
                     scheduleAutoSave();
@@ -952,7 +967,17 @@ ${DIAGRAM_STYLE}`,
         function autoGrowOutlineInput(el) {
             if (!el) return;
             el.style.height = 'auto';
-            el.style.height = el.scrollHeight + 'px';
+            // 화면에 없을 때는 scrollHeight가 0이라 그대로 쓰면 칸이 납작하게 찌그러진다.
+            // 이럴 땐 높이를 비워 rows 값이 적용되게 두고, 보이게 된 뒤 다시 계산한다.
+            if (!el.scrollHeight) {
+                el.style.height = '';
+                return;
+            }
+            // box-sizing이 border-box라 height에는 테두리가 포함되는데 scrollHeight에는 빠져 있다.
+            // 그대로 넣으면 테두리 두께만큼 마지막 줄이 잘리므로 더해준다.
+            const cs = getComputedStyle(el);
+            const border = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+            el.style.height = (el.scrollHeight + border) + 'px';
         }
 
         function autoGrowAllOutlineInputs() {
